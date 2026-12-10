@@ -1,3 +1,7 @@
 fastapi
-uvicorn
-passlib
+uvicorn[standard]
+python-jose
+passlib[bcrypt]
+websockets
+psutil
+pillow
