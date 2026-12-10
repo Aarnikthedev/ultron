@@ -23,6 +23,7 @@ from contextlib import contextmanager
 from typing import Optional
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Depends, Header
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from passlib.hash import bcrypt
@@ -103,6 +104,10 @@ def require_user(authorization: str = Header(default="")) -> int:
         raise HTTPException(401, "Invalid or expired session - please sign in again")
     return int(payload["sub"])
 
+@app.get("/")
+def serve_html():
+    # Replace 'index.html' with the path to your HTML file
+    return FileResponse("dashboard.html")
 
 @app.post("/signup")
 def signup(body: SignupBody):
