@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ultron</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f1f3f6;--panel:#fff;--panel2:#e8ebf0;--line:#cfd5de;--tx:#1b2330;--mut:#5d6b7e;--red:#c42b2b;--ok:#1f8f5f;--warn:#b7791f}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1319;--panel:#171d26;--panel2:#1e2631;--line:#2b3544;--tx:#dbe3ee;--mut:#8493a8;--red:#ff5a4d;--ok:#3ecf8e;--warn:#f0b04a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.5 system-ui,sans-serif}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button.danger{border-color:var(--red);color:var(--red)}
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px;width:100%}
+#setup,#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+.box{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px}
+.box h1{font-size:28px;letter-spacing:.1em;margin:0 0 4px}
+.box p{color:var(--mut);margin:0 0 18px}
+label{display:block;margin-bottom:12px;color:var(--mut);font-size:13px}
+label input{margin-top:5px}
+.err{color:var(--red);font-size:13px;min-height:18px}
+#app{display:none}
+#app.on{display:block}
+header{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+main{padding:16px;max-width:900px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.dev{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);margin-right:6px}
+.dot.online{background:var(--ok)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+img.shot{max-width:100%;border-radius:6px;border:1px solid var(--line);margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+</style>
+</head>
+<body>
+
+<section id="setup">
+  <div class="box">
+    <h1>ULTRON</h1>
+    <p>First time here? Point this dashboard at your server.</p>
+    <label>Server address<input id="srv" placeholder="https://your-ultron-server.onrender.com"></label>
+    <button class="primary" id="saveSrv" style="width:100%">Continue</button>
+  </div>
+</section>
+
+<section id="login" style="display:none">
+  <div class="box">
+    <h1>ULTRON</h1>
+    <p id="mode-p">Sign in to your account.</p>
+    <label>Username<input id="u"></label>
+    <label>Password<input id="p" type="password"></label>
+    <div class="err" id="err"></div>
+    <button class="primary" id="go" style="width:100%">Sign in</button>
+    <p style="margin-top:14px;font-size:13px">
+      <a href="#" id="toggle">New here? Create an account</a>
+    </p>
+  </div>
+</section>
+
+<div id="app">
+  <header>
+    <h1 style="font-size:18px;letter-spacing:.08em;margin:0">ULTRON</h1>
+    <span style="flex:1"></span>
+    <span id="who" style="color:var(--mut)"></span>
+    <button id="out">Sign out</button>
+  </header>
+  <main>
+    <div class="card">
+      <b>Add a computer</b>
+      <p style="color:var(--mut);margin:6px 0 10px">Generates a key file. Save it as <code>ultron_key.json</code> next to agent.py on the computer you want to add, then run the agent there.</p>
+      <div style="display:flex;gap:8px">
+        <input id="nick" placeholder="Nickname, e.g. Home-PC">
+        <button id="genKey">Generate key</button>
+      </div>
+    </div>
+    <div id="devices"></div>
+  </main>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+let API=localStorage.getItem('ultron_api')||'';
+let TOKEN=localStorage.getItem('ultron_token')||'';
+let USER=localStorage.getItem('ultron_user')||'';
+let isSignup=false;
+
+function show(id){['setup','login','app'].forEach(s=>document.getElementById(s).style.display = s===id ? (s==='app'?'block':'grid') : 'none')}
+
+async function api(path, opts={}){
+  const headers = Object.assign({'Content-Type':'application/json'}, opts.headers||{});
+  if(TOKEN) headers.Authorization = 'Bearer '+TOKEN;
+  const res = await fetch(API+path, Object.assign({}, opts, {headers}));
+  let data; try{data=await res.json()}catch(e){data={}}
+  if(!res.ok) throw new Error(data.detail || 'Request failed');
+  return data;
+}
+
+$('#saveSrv').onclick=()=>{
+  let v=$('#srv').value.trim().replace(/\/$/,'');
+  if(!v){return}
+  API=v; localStorage.setItem('ultron_api',API);
+  show('login');
+};
+
+$('#toggle').onclick=(e)=>{e.preventDefault();isSignup=!isSignup;
+  $('#mode-p').textContent = isSignup ? 'Create your account.' : 'Sign in to your account.';
+  $('#go').textContent = isSignup ? 'Create account' : 'Sign in';
+  $('#toggle').textContent = isSignup ? 'Already have an account? Sign in' : 'New here? Create an account';
+};
+
+$('#go').onclick=async()=>{
+  $('#err').textContent='';
+  try{
+    const body={username:$('#u').value.trim(), password:$('#p').value};
+    const data=await api(isSignup?'/signup':'/login',{method:'POST',body:JSON.stringify(body)});
+    TOKEN=data.token; USER=body.username;
+    localStorage.setItem('ultron_token',TOKEN); localStorage.setItem('ultron_user',USER);
+    enterApp();
+  }catch(e){$('#err').textContent=e.message}
+};
+
+$('#out').onclick=()=>{TOKEN='';localStorage.removeItem('ultron_token');show('login')};
+
+$('#genKey').onclick=async()=>{
+  const nick=$('#nick').value.trim()||'My computer';
+  try{
+    const data=await api('/devices/new-key?nickname='+encodeURIComponent(nick),{method:'POST'});
+    const blob=new Blob([data.key_file],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='ultron_key.json'; a.click();
+    $('#nick').value=''; loadDevices();
+  }catch(e){alert(e.message)}
+};
+
+async function loadDevices(){
+  const list=await api('/devices');
+  $('#devices').innerHTML = list.length ? list.map(d=>`
+    <div class="card dev" data-k="${d.device_key}">
+      <div><span class="dot ${d.status==='online'?'online':''}"></span><b>${d.nickname}</b>
+        <div style="color:var(--mut);font-size:12px">${d.name||'not yet connected'} ${d.os?'· '+d.os:''}</div></div>
+      <div class="acts">
+        <button data-a="screenshot" ${d.status!=='online'?'disabled':''}>Screenshot</button>
+        <button data-a="processes" ${d.status!=='online'?'disabled':''}>Processes</button>
+        <button data-a="lock" ${d.status!=='online'?'disabled':''}>Lock</button>
+        <button data-a="restart" ${d.status!=='online'?'disabled':''}>Restart</button>
+        <button class="danger" data-a="shutdown" ${d.status!=='online'?'disabled':''}>Shut down</button>
+        <button class="danger" data-a="unpair">Remove</button>
+      </div>
+      <div class="result" style="width:100%"></div>
+    </div>`).join('') : '<p style="color:var(--mut)">No computers yet. Generate a key above to add one.</p>';
+
+  document.querySelectorAll('.dev').forEach(el=>{
+    const key=el.dataset.k;
+    el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>runAction(key,b.dataset.a,el));
+  });
+}
+
+async function runAction(key, action, el){
+  const box=el.querySelector('.result');
+  if(action==='unpair'){
+    if(!confirm('Remove this computer from your account?')) return;
+    await api('/devices/'+key,{method:'DELETE'}); loadDevices(); return;
+  }
+  if((action==='shutdown'||action==='restart') && !confirm('Are you sure? This will '+action+' the computer now.')) return;
+  box.textContent='Working...';
+  try{
+    const r=await api('/command',{method:'POST',body:JSON.stringify({device_key:key,action})});
+    if(action==='screenshot' && r.image_base64){
+      box.innerHTML=`<img class="shot" src="data:image/png;base64,${r.image_base64}">`;
+    } else if(action==='processes' && r.processes){
+      box.innerHTML='<table><tr><th>Name</th><th>CPU%</th><th>Mem MB</th></tr>'+
+        r.processes.slice(0,15).map(p=>`<tr><td>${p.name}</td><td>${p.cpu}</td><td>${p.mem_mb}</td></tr>`).join('')+'</table>';
+    } else {
+      box.textContent = r.ok ? 'Done.' : (r.error||'Done.');
+    }
+  }catch(e){box.textContent='Error: '+e.message}
+}
+
+function enterApp(){
+  $('#who').textContent=USER; show('app'); loadDevices();
+  setInterval(loadDevices, 8000);
+}
+
+// boot
+if(!API) show('setup');
+else if(!TOKEN) show('login');
+else enterApp();
+</script>
+</body>
+</html>
